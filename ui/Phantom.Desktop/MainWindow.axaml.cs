@@ -27,33 +27,45 @@ public partial class MainWindow : Window
     {
         if (sender is not Button btn || btn.Tag is not string tag) return;
 
-        foreach (var child in TopNavBar.Children)
+        foreach (var child in SideNavPanel.Children)
         {
             if (child is Button navBtn)
-                navBtn.Classes.Set("Active", navBtn == btn);
+                navBtn.Classes.Set("Active", (navBtn.Tag as string) == tag);
         }
 
-        ViewDashboard.IsVisible = tag == "Dashboard";
+        PageHeaderTitle.Text = tag switch
+        {
+            "Overview" => "Overview",
+            "Games" => "Games Library",
+            "Telemetry" => "Live Telemetry",
+            "Nodes" => "Relay Nodes",
+            "Diagnostics" => "Network Diagnostics",
+            "Sessions" => "Session History",
+            "Settings" => "Settings",
+            _ => "Phantom Network"
+        };
+
+        ViewOverview.IsVisible = tag == "Overview";
         ViewGames.IsVisible = tag == "Games";
-        ViewMonitoring.IsVisible = tag == "Monitoring";
+        ViewTelemetry.IsVisible = tag == "Telemetry";
         ViewNodes.IsVisible = tag == "Nodes";
         ViewDiagnostics.IsVisible = tag == "Diagnostics";
-        ViewHistory.IsVisible = tag == "History";
+        ViewSessions.IsVisible = tag == "Sessions";
         ViewSettings.IsVisible = tag == "Settings";
     }
 
-    private void OnCategoryClick(object? sender, RoutedEventArgs e)
+    private void OnGameFilterClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Button btn || btn.Tag is not string cat) return;
+        if (sender is not Button btn || btn.Tag is not string mode) return;
 
-        foreach (var child in CategoryList.Children)
+        foreach (var child in GameFilterPills.Children)
         {
-            if (child is Button catBtn)
-                catBtn.Classes.Set("Active", catBtn == btn);
+            if (child is Button pill)
+                pill.Classes.Set("Active", pill == btn);
         }
 
         if (DataContext is MainViewModel vm)
-            vm.SetCategoryCommand.Execute(cat);
+            vm.SetGameFilterModeCommand.Execute(mode);
     }
 
     private void OnMinimizeClick(object? sender, RoutedEventArgs e) =>

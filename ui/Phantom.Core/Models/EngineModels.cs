@@ -227,3 +227,12 @@ public sealed class IpcResponse
     [JsonPropertyName("error")] public string? Error { get; set; }
     [JsonPropertyName("data")] public JsonElement? Data { get; set; }
 }
+
+public sealed class LocalOptimizationReport
+{
+    [JsonPropertyName("supported")] public bool Supported { get; set; }
+    [JsonPropertyName("applied")] public bool Applied { get; set; }
+    [JsonPropertyName("network_throttling_disabled")] public bool NetworkThrottlingDisabled { get; set; }
+    [JsonPropertyName("nagle_disabled_interfaces")] public int NagleDisabledInterfaces { get; set; }
+    [JsonPropertyName("detail")] public string Detail { get; set; } = "";
+}

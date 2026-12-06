@@ -245,6 +245,7 @@ pub enum IpcCommand {
     GetLogs {
         limit: usize,
     },
+    ApplyLocalTweaks,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

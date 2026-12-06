@@ -6,91 +6,100 @@
     <FluentTheme />
 
     <Style Selector="Window">
-      <Setter Property="Background" Value="#090A0D" />
-      <Setter Property="Foreground" Value="#F1F5F9" />
+      <Setter Property="Background" Value="#0B0D12" />
+      <Setter Property="Foreground" Value="#EEF2F7" />
       <Setter Property="FontFamily" Value="Inter, Segoe UI, sans-serif" />
     </Style>
 
     <Style Selector="TextBox">
-      <Setter Property="Background" Value="#12141B" />
-      <Setter Property="BorderBrush" Value="#222733" />
+      <Setter Property="Background" Value="#10131C" />
+      <Setter Property="BorderBrush" Value="#23293A" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="Foreground" Value="#F1F5F9" />
       <Setter Property="CornerRadius" Value="8" />
-      <Setter Property="Padding" Value="12,9" />
+      <Setter Property="Padding" Value="11,8" />
       <Setter Property="FontSize" Value="13" />
     </Style>
     <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
-      <Setter Property="BorderBrush" Value="#E11D48" />
+      <Setter Property="BorderBrush" Value="#6366F1" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="Background" Value="#141720" />
+      <Setter Property="Background" Value="#131724" />
     </Style>
 
-    <Style Selector="Border.Card">
-      <Setter Property="Background" Value="#101218" />
-      <Setter Property="BorderBrush" Value="#1C202B" />
+    <Style Selector="Border.Surface">
+      <Setter Property="Background" Value="#121620" />
+      <Setter Property="BorderBrush" Value="#1E2433" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="12" />
       <Setter Property="Padding" Value="18" />
     </Style>
 
-    <Style Selector="Button.TopNav">
+    <Style Selector="Border.AlertAmber">
+      <Setter Property="Background" Value="#1E1910" />
+      <Setter Property="BorderBrush" Value="#453517" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="14,12" />
+    </Style>
+
+    <Style Selector="Button.SideNav">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="#8E99A8" />
-      <Setter Property="Padding" Value="14,8" />
-      <Setter Property="CornerRadius" Value="0" />
-      <Setter Property="BorderThickness" Value="0,0,0,2" />
-      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Foreground" Value="#8892A6" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="Padding" Value="12,9" />
+      <Setter Property="CornerRadius" Value="8" />
       <Setter Property="FontSize" Value="13" />
       <Setter Property="FontWeight" Value="Medium" />
       <Setter Property="Cursor" Value="Hand" />
     </Style>
-    <Style Selector="Button.TopNav:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="#F8FAFC" />
-    </Style>
-    <Style Selector="Button.TopNav.Active">
-      <Setter Property="Foreground" Value="#FFFFFF" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="BorderBrush" Value="#F43F5E" />
-    </Style>
-
-    <Style Selector="Button.CatItem">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="#6B7280" />
-      <Setter Property="HorizontalAlignment" Value="Stretch" />
-      <Setter Property="HorizontalContentAlignment" Value="Left" />
-      <Setter Property="Padding" Value="10,7" />
-      <Setter Property="CornerRadius" Value="7" />
-      <Setter Property="FontSize" Value="13" />
-      <Setter Property="Cursor" Value="Hand" />
-    </Style>
-    <Style Selector="Button.CatItem:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#151821" />
+    <Style Selector="Button.SideNav:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#161B28" />
       <Setter Property="Foreground" Value="#F1F5F9" />
     </Style>
-    <Style Selector="Button.CatItem.Active">
-      <Setter Property="Background" Value="#2A1219" />
-      <Setter Property="Foreground" Value="#FB7185" />
+    <Style Selector="Button.SideNav.Active">
+      <Setter Property="Background" Value="#1C2235" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style Selector="Button.Pill">
+      <Setter Property="Background" Value="#131722" />
+      <Setter Property="BorderBrush" Value="#23293A" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Foreground" Value="#94A3B8" />
+      <Setter Property="Padding" Value="12,6" />
+      <Setter Property="CornerRadius" Value="16" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.Pill:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#1A2030" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+    <Style Selector="Button.Pill.Active">
+      <Setter Property="Background" Value="#252854" />
+      <Setter Property="BorderBrush" Value="#6366F1" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
 
     <Style Selector="Button.Primary">
-      <Setter Property="Background" Value="#E11D48" />
+      <Setter Property="Background" Value="#6366F1" />
       <Setter Property="Foreground" Value="#FFFFFF" />
-      <Setter Property="Padding" Value="18,10" />
+      <Setter Property="Padding" Value="16,9" />
       <Setter Property="CornerRadius" Value="8" />
       <Setter Property="FontSize" Value="13" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="Cursor" Value="Hand" />
     </Style>
     <Style Selector="Button.Primary:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#F43F5E" />
+      <Setter Property="Background" Value="#818CF8" />
     </Style>
 
-    <Style Selector="Button.Outline">
-      <Setter Property="Background" Value="#11131A" />
-      <Setter Property="BorderBrush" Value="#272D3B" />
+    <Style Selector="Button.Secondary">
+      <Setter Property="Background" Value="#171C29" />
+      <Setter Property="BorderBrush" Value="#272F44" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="Foreground" Value="#E2E8F0" />
       <Setter Property="Padding" Value="14,8" />
@@ -99,41 +108,40 @@
       <Setter Property="FontWeight" Value="Medium" />
       <Setter Property="Cursor" Value="Hand" />
     </Style>
-    <Style Selector="Button.Outline:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#181C26" />
-      <Setter Property="BorderBrush" Value="#3B4254" />
+    <Style Selector="Button.Secondary:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#1F2638" />
+      <Setter Property="BorderBrush" Value="#3B4664" />
+    </Style>
+
+    <Style Selector="Button.GameRowCard">
+      <Setter Property="Background" Value="#121620" />
+      <Setter Property="BorderBrush" Value="#1E2433" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="12" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Margin" Value="0,0,0,8" />
+    </Style>
+    <Style Selector="Button.GameRowCard:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#171C2B" />
+      <Setter Property="BorderBrush" Value="#4F46E5" />
     </Style>
 
     <Style Selector="Button.WinCtrl">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="#8E99A8" />
+      <Setter Property="Foreground" Value="#8892A6" />
       <Setter Property="Width" Value="34" />
-      <Setter Property="Height" Value="30" />
+      <Setter Property="Height" Value="28" />
       <Setter Property="CornerRadius" Value="6" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
       <Setter Property="Cursor" Value="Hand" />
     </Style>
     <Style Selector="Button.WinCtrl:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#1B1F2A" />
+      <Setter Property="Background" Value="#1D2232" />
       <Setter Property="Foreground" Value="#FFFFFF" />
-    </Style>
-
-    <Style Selector="Button.GameTile">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderBrush" Value="Transparent" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="Padding" Value="10,12" />
-      <Setter Property="CornerRadius" Value="12" />
-      <Setter Property="Cursor" Value="Hand" />
-      <Setter Property="Width" Value="126" />
-      <Setter Property="Height" Value="134" />
-      <Setter Property="Margin" Value="4,6" />
-    </Style>
-    <Style Selector="Button.GameTile:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#131620" />
-      <Setter Property="BorderBrush" Value="#262C3B" />
-      <Setter Property="BorderThickness" Value="1" />
     </Style>
   </Application.Styles>
 </Application>

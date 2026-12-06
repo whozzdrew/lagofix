@@ -148,6 +148,9 @@ public sealed class PhantomIpcClient : IDisposable
     public Task<List<string>?> GetLogsAsync(int limit = 100, CancellationToken ct = default) =>
         SendCommandAsync<List<string>>("get_logs", new { limit }, ct);
 
+    public Task<LocalOptimizationReport?> ApplyLocalTweaksAsync(CancellationToken ct = default) =>
+        SendCommandAsync<LocalOptimizationReport>("apply_local_tweaks", null, ct);
+
     public void Dispose()
     {
         _client?.Dispose();

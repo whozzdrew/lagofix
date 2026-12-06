@@ -9,14 +9,14 @@ namespace Phantom.Core.ViewModels;
 public partial class MainViewModel : ObservableObject, IDisposable
 {
     private readonly PhantomIpcClient _ipc;
+    private readonly Action<Action> _dispatch;
     private readonly CancellationTokenSource _cts = new();
     private const int HistoryCapacity = 60;
 
-    [ObservableProperty] private string _selectedTab = "Dashboard";
     [ObservableProperty] private bool _engineConnected;
     [ObservableProperty] private string _connectionBadge = "Connecting...";
     [ObservableProperty] private OptimizationMode _mode = OptimizationMode.Idle;
-    [ObservableProperty] private string _statusMessage = "Initializing Phantom Network engine...";
+    [ObservableProperty] private string _statusMessage = "Connecting to Phantom Network engine...";
     [ObservableProperty] private string _publicIp = "—";
     [ObservableProperty] private string _currentGameName = "None";
     [ObservableProperty] private string _selectedRegion = "auto";
@@ -31,16 +31,20 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private ulong _packetsTunneled;
     [ObservableProperty] private bool _isOptimizing;
     [ObservableProperty] private string _optimizeButtonText = "Start Optimization";
-    [ObservableProperty] private string _masterToggleLabel = "Phantom OFF";
+    [ObservableProperty] private bool _hasRelayNodes;
+    [ObservableProperty] private bool _noRelayNodesWarning = true;
+    [ObservableProperty] private string _localTweaksStatus = "Not applied yet — click 'Apply Windows Boost' to disable Nagle & Network Throttling.";
+    [ObservableProperty] private bool _localTweaksApplied;
 
     // Game library & add custom game fields
     [ObservableProperty] private string _gameSearchQuery = "";
-    [ObservableProperty] private string _selectedLibraryCategory = "Games";
-    [ObservableProperty] private bool _isAddGameModalOpen;
+    [ObservableProperty] private string _gameFilterMode = "All"; // All | Installed | Running
+    [ObservableProperty] private bool _isAddGamePanelOpen;
     [ObservableProperty] private GameProfile? _selectedGame;
     [ObservableProperty] private string _newGameName = "";
     [ObservableProperty] private string _newGameExe = "";
     [ObservableProperty] private string _newGamePorts = "";
+    [ObservableProperty] private string _profileSaveStatus = "";
 
     // Node addition fields
     [ObservableProperty] private string _newNodeName = "";
@@ -53,7 +57,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _diagTarget = "1.1.1.1";
     [ObservableProperty] private bool _isRunningDiagnostics;
     [ObservableProperty] private DiagnosticsReport? _diagnosticsReport;
-    [ObservableProperty] private string _diagnosticsSummary = "Run diagnostics to analyze your ISP path, DNS latency, and packet loss.";
+    [ObservableProperty] private string _diagnosticsSummary = "Run diagnostics to measure DNS latency, packet loss burst, and ISP traceroute hops.";
 
     // Settings
     [ObservableProperty] private EngineSettings _settings = new();
@@ -75,9 +79,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
     public ObservableCollection<double> UploadSeries { get; } = new();
     public ObservableCollection<double> StabilitySeries { get; } = new();
 
-    public MainViewModel(PhantomIpcClient? ipc = null)
+    public MainViewModel(PhantomIpcClient? ipc = null, Action<Action>? dispatchToUi = null)
     {
         _ipc = ipc ?? new PhantomIpcClient();
+        _dispatch = dispatchToUi ?? (action => action());
     }
 
     public void StartPolling()
@@ -98,27 +103,37 @@ public partial class MainViewModel : ObservableObject, IDisposable
         try
         {
             var games = await _ipc.GetGamesAsync(_cts.Token);
-            if (games != null) ReplaceGames(games);
-
             var nodes = await _ipc.GetNodesAsync(_cts.Token);
-            if (nodes != null) ReplaceCollection(Nodes, nodes);
-
             var settings = await _ipc.GetSettingsAsync(_cts.Token);
-            if (settings != null) Settings = settings;
-
             var adapters = await _ipc.GetAdaptersAsync(_cts.Token);
-            if (adapters != null) ReplaceCollection(Adapters, adapters);
-
             var history = await _ipc.GetSessionHistoryAsync(50, _cts.Token);
-            if (history != null) ReplaceCollection(Sessions, history);
+            var logs = await _ipc.GetLogsAsync(100, _cts.Token);
+
+            _dispatch(() =>
+            {
+                if (games != null) ReplaceGamesCore(games);
+                if (nodes != null)
+                {
+                    ReplaceCollectionCore(Nodes, nodes);
+                    HasRelayNodes = Nodes.Count > 0;
+                    NoRelayNodesWarning = Nodes.Count == 0;
+                }
+                if (settings != null) Settings = settings;
+                if (adapters != null) ReplaceCollectionCore(Adapters, adapters);
+                if (history != null) ReplaceCollectionCore(Sessions, history);
+                if (logs != null) ReplaceCollectionCore(Logs, logs);
+            });
 
             await PollTelemetryAsync();
         }
         catch (Exception ex)
         {
-            EngineConnected = false;
-            ConnectionBadge = "Engine Offline";
-            StatusMessage = $"Waiting for Phantom Engine ({ex.Message})";
+            _dispatch(() =>
+            {
+                EngineConnected = false;
+                ConnectionBadge = "Engine Offline";
+                StatusMessage = $"Waiting for Phantom Engine ({ex.Message})";
+            });
         }
     }
 
@@ -129,24 +144,32 @@ public partial class MainViewModel : ObservableObject, IDisposable
             var snap = await _ipc.GetStatusAsync(_cts.Token);
             if (snap == null) return;
 
-            ApplyTelemetry(snap);
-            EngineConnected = true;
+            _dispatch(() =>
+            {
+                ApplyTelemetryCore(snap);
+                EngineConnected = true;
+            });
         }
         catch
         {
-            EngineConnected = false;
-            ConnectionBadge = "Engine Offline";
+            _dispatch(() =>
+            {
+                EngineConnected = false;
+                ConnectionBadge = "Engine Offline";
+            });
         }
     }
 
-    public void ApplyTelemetry(TelemetrySnapshot snap)
+    public void ApplyTelemetry(TelemetrySnapshot snap) => _dispatch(() => ApplyTelemetryCore(snap));
+
+    private void ApplyTelemetryCore(TelemetrySnapshot snap)
     {
         Mode = snap.Mode;
         StatusMessage = snap.StatusMessage;
         PublicIp = string.IsNullOrWhiteSpace(snap.PublicIp) ? "Detecting..." : snap.PublicIp!;
-        CurrentGameName = snap.ActiveGameName ?? "Auto-Detecting";
+        CurrentGameName = snap.ActiveGameName ?? "None selected";
         SelectedRegion = snap.SelectedRegion;
-        ActiveNodeName = snap.ActiveNodeName ?? (snap.Mode == OptimizationMode.LocalDiagnostics ? "Direct ISP (Diagnostics)" : "—");
+        ActiveNodeName = snap.ActiveNodeName ?? (snap.Mode == OptimizationMode.LocalDiagnostics ? "Direct ISP (No Relay)" : "Direct ISP");
         LatencyMs = snap.LatencyMs;
         JitterMs = snap.JitterMs;
         PacketLossPct = snap.PacketLossPct;
@@ -158,11 +181,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         IsOptimizing = snap.Mode != OptimizationMode.Idle;
         OptimizeButtonText = IsOptimizing ? "Stop Optimization" : "Start Optimization";
-        MasterToggleLabel = IsOptimizing ? "Phantom ON" : "Phantom OFF";
         ConnectionBadge = snap.Mode switch
         {
-            OptimizationMode.TunneledOptimization => "Tunneled Optimization Active",
-            OptimizationMode.LocalDiagnostics => "Local Diagnostics Active",
+            OptimizationMode.TunneledOptimization => "Relay Tunnel Active",
+            OptimizationMode.LocalDiagnostics => "Local Diagnostics Mode",
             _ => "Standby"
         };
 
@@ -173,7 +195,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         AppendSample(UploadSeries, snap.UploadKbps);
         AppendSample(StabilitySeries, snap.StabilityScore);
 
-        ReplaceCollection(Routes, snap.Routes);
+        ReplaceCollectionCore(Routes, snap.Routes);
     }
 
     private static void AppendSample(ObservableCollection<double> series, double val)
@@ -183,44 +205,98 @@ public partial class MainViewModel : ObservableObject, IDisposable
             series.RemoveAt(0);
     }
 
-    private void ReplaceGames(List<GameProfile> items)
+    private void ReplaceGamesCore(List<GameProfile> items)
     {
-        ReplaceCollection(Games, items);
-        ApplyGameFilter();
+        var deduped = items
+            .GroupBy(g => g.Id, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First())
+            .OrderBy(g => g.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var selectedId = SelectedGame?.Id;
+        ReplaceCollectionCore(Games, deduped);
+        ApplyGameFilterCore();
+
+        if (selectedId != null)
+            SelectedGame = Games.FirstOrDefault(g => g.Id == selectedId);
+        else if (SelectedGame == null && FilteredGames.Count > 0)
+            SelectedGame = FilteredGames[0];
     }
 
-    partial void OnGameSearchQueryChanged(string value) => ApplyGameFilter();
-    partial void OnSelectedLibraryCategoryChanged(string value) => ApplyGameFilter();
+    partial void OnGameSearchQueryChanged(string value) => _dispatch(ApplyGameFilterCore);
+    partial void OnGameFilterModeChanged(string value) => _dispatch(ApplyGameFilterCore);
 
-    private void ApplyGameFilter()
+    private void ApplyGameFilterCore()
     {
         var q = GameSearchQuery?.Trim() ?? "";
-        var cat = SelectedLibraryCategory;
         var list = Games.Where(g =>
-            (string.IsNullOrEmpty(cat) || cat == "All" || g.Category.Equals(cat, StringComparison.OrdinalIgnoreCase)) &&
-            (string.IsNullOrEmpty(q) || g.Name.Contains(q, StringComparison.OrdinalIgnoreCase)))
-            .OrderBy(g => g.Name)
-            .ToList();
-        ReplaceCollection(FilteredGames, list);
+        {
+            if (GameFilterMode == "Installed" && !g.IsInstalled) return false;
+            if (GameFilterMode == "Running" && !g.IsRunning) return false;
+            if (!string.IsNullOrEmpty(q) && !g.Name.Contains(q, StringComparison.OrdinalIgnoreCase)) return false;
+            return true;
+        }).ToList();
+
+        ReplaceCollectionCore(FilteredGames, list);
     }
 
-    [RelayCommand]
-    private void SetCategory(string category) => SelectedLibraryCategory = category;
-
-    [RelayCommand]
-    private void SelectGame(GameProfile? game) => SelectedGame = game;
-
-    [RelayCommand]
-    private void ClearSelectedGame() => SelectedGame = null;
-
-    [RelayCommand]
-    private void ToggleAddGameModal() => IsAddGameModalOpen = !IsAddGameModalOpen;
-
-    private static void ReplaceCollection<T>(ObservableCollection<T> target, IEnumerable<T> items)
+    private static void ReplaceCollectionCore<T>(ObservableCollection<T> target, IEnumerable<T> items)
     {
         target.Clear();
         foreach (var item in items)
             target.Add(item);
+    }
+
+    [RelayCommand]
+    private void SetGameFilterMode(string mode) => GameFilterMode = mode;
+
+    [RelayCommand]
+    private void SelectGame(GameProfile? game)
+    {
+        SelectedGame = game;
+        ProfileSaveStatus = "";
+    }
+
+    [RelayCommand]
+    private void ToggleAddGamePanel() => IsAddGamePanelOpen = !IsAddGamePanelOpen;
+
+    [RelayCommand]
+    private async Task ApplyLocalTweaksAsync()
+    {
+        try
+        {
+            var report = await _ipc.ApplyLocalTweaksAsync(_cts.Token);
+            if (report != null)
+            {
+                _dispatch(() =>
+                {
+                    LocalTweaksApplied = report.Applied;
+                    LocalTweaksStatus = report.Detail;
+                });
+            }
+        }
+        catch (Exception ex)
+        {
+            _dispatch(() => LocalTweaksStatus = $"Failed: {ex.Message}");
+        }
+    }
+
+    [RelayCommand]
+    private async Task OptimizeGameAsync(GameProfile? game)
+    {
+        if (game != null) SelectedGame = game;
+        try
+        {
+            var snap = await _ipc.StartOptimizationAsync(
+                SelectedGame?.Id,
+                SelectedGame?.PreferredRegion ?? (SelectedRegion == "auto" ? null : SelectedRegion),
+                _cts.Token);
+            if (snap != null) _dispatch(() => ApplyTelemetryCore(snap));
+        }
+        catch (Exception ex)
+        {
+            _dispatch(() => StatusMessage = $"Optimization error: {ex.Message}");
+        }
     }
 
     [RelayCommand]
@@ -232,13 +308,16 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 ? await _ipc.StopOptimizationAsync(_cts.Token)
                 : await _ipc.StartOptimizationAsync(SelectedGame?.Id, SelectedRegion == "auto" ? null : SelectedRegion, _cts.Token);
 
-            if (snap != null) ApplyTelemetry(snap);
             var history = await _ipc.GetSessionHistoryAsync(50, _cts.Token);
-            if (history != null) ReplaceCollection(Sessions, history);
+            _dispatch(() =>
+            {
+                if (snap != null) ApplyTelemetryCore(snap);
+                if (history != null) ReplaceCollectionCore(Sessions, history);
+            });
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Operation failed: {ex.Message}";
+            _dispatch(() => StatusMessage = $"Operation failed: {ex.Message}");
         }
     }
 
@@ -248,11 +327,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
         try
         {
             var games = await _ipc.ScanGamesAsync(_cts.Token);
-            if (games != null) ReplaceGames(games);
+            if (games != null) _dispatch(() => ReplaceGamesCore(games));
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Game scan failed: {ex.Message}";
+            _dispatch(() => StatusMessage = $"Game scan failed: {ex.Message}");
         }
     }
 
@@ -267,10 +346,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
             .ToList();
 
         var games = await _ipc.AddCustomGameAsync(NewGameName.Trim(), NewGameExe.Trim(), ports, _cts.Token);
-        if (games != null) ReplaceGames(games);
-        NewGameName = "";
-        NewGameExe = "";
-        NewGamePorts = "";
+        _dispatch(() =>
+        {
+            if (games != null) ReplaceGamesCore(games);
+            NewGameName = "";
+            NewGameExe = "";
+            NewGamePorts = "";
+            IsAddGamePanelOpen = false;
+        });
     }
 
     [RelayCommand]
@@ -283,14 +366,26 @@ public partial class MainViewModel : ObservableObject, IDisposable
             SelectedGame.MultipathStrategy,
             SelectedGame.AutoOptimize,
             _cts.Token);
-        if (games != null) ReplaceGames(games);
+        _dispatch(() =>
+        {
+            if (games != null) ReplaceGamesCore(games);
+            ProfileSaveStatus = "Saved profile.";
+        });
     }
 
     [RelayCommand]
     private async Task ProbeNodesAsync()
     {
         var nodes = await _ipc.ProbeNodesAsync(_cts.Token);
-        if (nodes != null) ReplaceCollection(Nodes, nodes);
+        if (nodes != null)
+        {
+            _dispatch(() =>
+            {
+                ReplaceCollectionCore(Nodes, nodes);
+                HasRelayNodes = Nodes.Count > 0;
+                NoRelayNodesWarning = Nodes.Count == 0;
+            });
+        }
     }
 
     [RelayCommand]
@@ -307,41 +402,64 @@ public partial class MainViewModel : ObservableObject, IDisposable
             port,
             NewNodePubKey.Trim(),
             _cts.Token);
-        if (nodes != null) ReplaceCollection(Nodes, nodes);
-        NewNodeName = "";
-        NewNodeHost = "";
-        NewNodePubKey = "";
+
+        _dispatch(() =>
+        {
+            if (nodes != null)
+            {
+                ReplaceCollectionCore(Nodes, nodes);
+                HasRelayNodes = Nodes.Count > 0;
+                NoRelayNodesWarning = Nodes.Count == 0;
+            }
+            NewNodeName = "";
+            NewNodeHost = "";
+            NewNodePubKey = "";
+        });
     }
 
     [RelayCommand]
     private async Task RemoveNodeAsync(string nodeId)
     {
         var nodes = await _ipc.RemoveNodeAsync(nodeId, _cts.Token);
-        if (nodes != null) ReplaceCollection(Nodes, nodes);
+        if (nodes != null)
+        {
+            _dispatch(() =>
+            {
+                ReplaceCollectionCore(Nodes, nodes);
+                HasRelayNodes = Nodes.Count > 0;
+                NoRelayNodesWarning = Nodes.Count == 0;
+            });
+        }
     }
 
     [RelayCommand]
     private async Task RunDiagnosticsAsync()
     {
         if (IsRunningDiagnostics) return;
-        IsRunningDiagnostics = true;
-        DiagnosticsSummary = $"Running traceroute, DNS benchmark, and burst test to {DiagTarget}...";
+        _dispatch(() =>
+        {
+            IsRunningDiagnostics = true;
+            DiagnosticsSummary = $"Running DNS benchmark, burst loss test, and traceroute to {DiagTarget}...";
+        });
         try
         {
             var report = await _ipc.RunDiagnosticsAsync(DiagTarget.Trim(), _cts.Token);
-            if (report != null)
+            _dispatch(() =>
             {
-                DiagnosticsReport = report;
-                DiagnosticsSummary = report.Summary;
-            }
+                if (report != null)
+                {
+                    DiagnosticsReport = report;
+                    DiagnosticsSummary = report.Summary;
+                }
+            });
         }
         catch (Exception ex)
         {
-            DiagnosticsSummary = $"Diagnostics failed: {ex.Message}";
+            _dispatch(() => DiagnosticsSummary = $"Diagnostics failed: {ex.Message}");
         }
         finally
         {
-            IsRunningDiagnostics = false;
+            _dispatch(() => IsRunningDiagnostics = false);
         }
     }
 
@@ -351,12 +469,15 @@ public partial class MainViewModel : ObservableObject, IDisposable
         try
         {
             var updated = await _ipc.UpdateSettingsAsync(Settings, _cts.Token);
-            if (updated != null) Settings = updated;
-            SettingsStatus = "Settings saved.";
+            _dispatch(() =>
+            {
+                if (updated != null) Settings = updated;
+                SettingsStatus = "Settings saved.";
+            });
         }
         catch (Exception ex)
         {
-            SettingsStatus = $"Failed to save: {ex.Message}";
+            _dispatch(() => SettingsStatus = $"Failed to save: {ex.Message}");
         }
     }
 
@@ -364,7 +485,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private async Task RefreshLogsAsync()
     {
         var logs = await _ipc.GetLogsAsync(150, _cts.Token);
-        if (logs != null) ReplaceCollection(Logs, logs);
+        if (logs != null) _dispatch(() => ReplaceCollectionCore(Logs, logs));
     }
 
     [RelayCommand]
@@ -374,7 +495,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
             $"phantom-report-{DateTime.Now:yyyyMMdd-HHmmss}.md");
         await _ipc.ExportReportAsync(path, _cts.Token);
-        DiagnosticsSummary = $"Exported report to {path}";
+        _dispatch(() => DiagnosticsSummary = $"Exported diagnostic report to {path}");
     }
 
     public void Dispose()

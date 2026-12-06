@@ -22,7 +22,7 @@ public partial class App : Application
         {
             TryStartBundledEngine();
 
-            var vm = new MainViewModel();
+            var vm = new MainViewModel(dispatchToUi: action => Avalonia.Threading.Dispatcher.UIThread.Post(action));
             desktop.MainWindow = new MainWindow
             {
                 DataContext = vm

@@ -7,6 +7,7 @@ use crate::node_manager::NodeManager;
 use crate::platform::windows_divert::{
     build_windivert_filter, check_redirector_capability, set_launch_on_startup, ActiveRedirector,
 };
+use crate::platform::windows_tweaks::apply_windows_network_tweaks;
 use crate::route_optimizer::RouteOptimizer;
 use crate::storage::Storage;
 use crate::tunnel::TunnelSession;
@@ -714,6 +715,11 @@ impl PhantomEngine {
                 let st = self.state.read().await;
                 let lines: Vec<String> = st.logs.iter().rev().take(limit).cloned().collect();
                 Ok(serde_json::to_value(lines).unwrap())
+            }
+            IpcCommand::ApplyLocalTweaks => {
+                let report = apply_windows_network_tweaks();
+                self.log_msg(report.detail.clone()).await;
+                Ok(serde_json::to_value(report).unwrap())
             }
         }
     }
