@@ -147,7 +147,8 @@ mod win_ffi {
     use crate::platform::ipv4_udp::{build_ipv4_udp, parse_ipv4_udp};
     use std::ffi::{c_char, CString};
     use tracing::{info, warn};
-    use windows_sys::Win32::System::LibraryLoader::{FreeLibrary, GetProcAddress, LoadLibraryW};
+    use windows_sys::Win32::Foundation::FreeLibrary;
+    use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 
     const WINDIVERT_LAYER_NETWORK: u32 = 0;
     const INVALID_HANDLE_VALUE: isize = -1;

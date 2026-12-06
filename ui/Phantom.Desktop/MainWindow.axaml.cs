@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Phantom.Core.ViewModels;
 
@@ -16,9 +17,21 @@ public partial class MainWindow : Window
         };
     }
 
+    private void OnTitleBarPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            BeginMoveDrag(e);
+    }
+
     private void OnNavClick(object? sender, RoutedEventArgs e)
     {
         if (sender is not Button btn || btn.Tag is not string tag) return;
+
+        foreach (var child in TopNavBar.Children)
+        {
+            if (child is Button navBtn)
+                navBtn.Classes.Set("Active", navBtn == btn);
+        }
 
         ViewDashboard.IsVisible = tag == "Dashboard";
         ViewGames.IsVisible = tag == "Games";
@@ -27,6 +40,20 @@ public partial class MainWindow : Window
         ViewDiagnostics.IsVisible = tag == "Diagnostics";
         ViewHistory.IsVisible = tag == "History";
         ViewSettings.IsVisible = tag == "Settings";
+    }
+
+    private void OnCategoryClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn || btn.Tag is not string cat) return;
+
+        foreach (var child in CategoryList.Children)
+        {
+            if (child is Button catBtn)
+                catBtn.Classes.Set("Active", catBtn == btn);
+        }
+
+        if (DataContext is MainViewModel vm)
+            vm.SetCategoryCommand.Execute(cat);
     }
 
     private void OnMinimizeClick(object? sender, RoutedEventArgs e) =>
