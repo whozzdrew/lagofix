@@ -11,6 +11,7 @@ use crate::platform::windows_tweaks::apply_windows_network_tweaks;
 use crate::route_optimizer::RouteOptimizer;
 use crate::storage::Storage;
 use crate::tunnel::TunnelSession;
+use crate::warp::{register_warp_account, WarpCredentials, WarpTunnel};
 use anyhow::{anyhow, Result};
 use chrono::Utc;
 use phantom_proto::{
@@ -43,6 +44,7 @@ pub struct EngineState {
     pub multipath: MultipathScheduler,
     pub reorder_buffer: ReorderBuffer,
     pub active_tunnels: HashMap<String, Arc<TunnelSession>>,
+    pub active_warp: Option<Arc<WarpTunnel>>,
     pub active_redirector: Option<Arc<ActiveRedirector>>,
     pub active_session_record: Option<SessionRecord>,
     pub last_diagnostics: Option<DiagnosticsReport>,
@@ -142,6 +144,7 @@ impl PhantomEngine {
                 multipath: MultipathScheduler::new(),
                 reorder_buffer: ReorderBuffer::new(Duration::from_millis(25)),
                 active_tunnels: HashMap::new(),
+                active_warp: None,
                 active_redirector: None,
                 active_session_record: None,
                 last_diagnostics: None,
@@ -369,11 +372,62 @@ impl PhantomEngine {
             }
         }
 
-        // Start WinDivert live packet interception on Windows when tunnels are active
+        // If no custom phantom-node relays are configured/reachable, automatically connect
+        // the built-in FREE Cloudflare WARP (WireGuard) backbone!
+        let mut active_warp: Option<Arc<WarpTunnel>> = None;
+        let mut warp_rtt_opt: Option<f64> = None;
+
+        if connected_tunnels.is_empty() {
+            let cached_creds: Option<WarpCredentials> = self
+                .storage
+                .load_kv("warp_credentials")
+                .ok()
+                .flatten()
+                .and_then(|s| serde_json::from_str(&s).ok());
+
+            let creds_res = match cached_creds {
+                Some(c) => Ok(c),
+                None => match register_warp_account().await {
+                    Ok(c) => {
+                        if let Ok(json) = serde_json::to_string(&c) {
+                            let _ = self.storage.save_kv("warp_credentials", &json);
+                        }
+                        Ok(c)
+                    }
+                    Err(e) => Err(e),
+                },
+            };
+
+            match creds_res {
+                Ok(creds) => match WarpTunnel::connect(&creds).await {
+                    Ok((warp, rx)) => {
+                        relay_addrs.push(warp.endpoint);
+                        warp_rtt_opt = Some(warp.handshake_rtt_ms);
+                        active_node_id = Some("warp-cloudflare".into());
+                        active_node_name = Some(format!(
+                            "Cloudflare WARP ({})",
+                            warp.endpoint.ip()
+                        ));
+                        active_warp = Some(warp);
+                        tunnel_receivers.push(rx);
+                    }
+                    Err(e) => {
+                        warn!("Cloudflare WARP WireGuard connect failed: {}", e);
+                    }
+                },
+                Err(e) => {
+                    warn!("Cloudflare WARP registration failed: {}", e);
+                }
+            }
+        }
+
+        let has_tunnel = !connected_tunnels.is_empty() || active_warp.is_some();
+
+        // Start WinDivert live packet interception on Windows when any tunnel is active
         let mut active_redirector: Option<Arc<ActiveRedirector>> = None;
         let mut redirector_note = String::new();
 
-        if !connected_tunnels.is_empty() {
+        if has_tunnel {
             let filter = build_windivert_filter(
                 &discovered_eps,
                 &game_ports,
@@ -386,7 +440,13 @@ impl PhantomEngine {
                         let state_tx = self.state.clone();
                         tokio::spawn(async move {
                             while let Some(pkt) = cap_rx.recv().await {
-                                let _ = forward_captured_udp(&state_tx, pkt.remote_addr, pkt.local_port, &pkt.payload).await;
+                                let _ = forward_captured_udp(
+                                    &state_tx,
+                                    pkt.remote_addr,
+                                    pkt.local_port,
+                                    &pkt.payload,
+                                )
+                                .await;
                             }
                         });
 
@@ -404,10 +464,10 @@ impl PhantomEngine {
                         }
 
                         active_redirector = Some(redir);
-                        redirector_note = " | WinDivert kernel interception active".into();
+                        redirector_note = " • WinDivert kernel split-tunnel active".into();
                     }
                     Err(e) => {
-                        redirector_note = format!(" | Packet capture inactive: {}", e);
+                        redirector_note = format!(" • Packet capture inactive ({})", e);
                     }
                 }
             }
@@ -424,10 +484,19 @@ impl PhantomEngine {
                     redirector_note
                 ),
             )
+        } else if active_warp.is_some() {
+            (
+                OptimizationMode::TunneledOptimization,
+                format!(
+                    "Free Cloudflare WARP WireGuard active ({:.1} ms edge){}",
+                    warp_rtt_opt.unwrap_or(0.0),
+                    redirector_note
+                ),
+            )
         } else {
             (
                 OptimizationMode::LocalDiagnostics,
-                "Local Diagnostics Mode: No optimization relay nodes reachable. Monitoring direct ISP route.".into(),
+                "Local Diagnostics Mode: Relay & WARP edge unreachable. Monitoring direct ISP route.".into(),
             )
         };
 
@@ -436,12 +505,29 @@ impl PhantomEngine {
             if let Some(prev) = st.active_redirector.take() {
                 prev.stop();
             }
+            if let Some(prev_w) = st.active_warp.take() {
+                prev_w.disconnect();
+            }
+            if let Some(rtt) = warp_rtt_opt {
+                st.route_optimizer.register_route(
+                    "warp:cloudflare",
+                    active_node_name
+                        .clone()
+                        .unwrap_or_else(|| "Cloudflare WARP".into()),
+                    Some("warp-cloudflare".into()),
+                    "global-anycast",
+                    true,
+                );
+                st.route_optimizer.record_sample("warp:cloudflare", Some(rtt));
+                st.route_optimizer.evaluate_and_select(None);
+            }
             st.mode = mode;
             st.status_message = status_message.clone();
             st.active_game_id = game_id;
             st.active_game_name = Some(game_name.clone());
             st.selected_region = region;
             st.active_tunnels = connected_tunnels;
+            st.active_warp = active_warp;
             st.active_redirector = active_redirector;
             st.active_session_record = Some(SessionRecord {
                 id: Uuid::new_v4().to_string(),
@@ -451,7 +537,7 @@ impl PhantomEngine {
                 mode,
                 node_name: active_node_name,
                 baseline_rtt_ms: st.baseline_latency_ms.unwrap_or(0.0),
-                optimized_rtt_ms: 0.0,
+                optimized_rtt_ms: warp_rtt_opt.unwrap_or(0.0),
                 avg_jitter_ms: 0.0,
                 packet_loss_pct: 0.0,
                 route_switches: 0,
@@ -467,6 +553,9 @@ impl PhantomEngine {
             let mut st = self.state.write().await;
             if let Some(redir) = st.active_redirector.take() {
                 redir.stop();
+            }
+            if let Some(warp) = st.active_warp.take() {
+                warp.disconnect();
             }
             for (_, t) in st.active_tunnels.drain() {
                 t.disconnect();
@@ -505,11 +594,17 @@ impl PhantomEngine {
 
         let st = self.state.read().await;
         let active_route = st.route_optimizer.active_route();
+        let warp_pkts = st
+            .active_warp
+            .as_ref()
+            .map(|w| w.packets_sent.load(std::sync::atomic::Ordering::Relaxed))
+            .unwrap_or(0);
         let packets_tunneled: u64 = st
             .active_tunnels
             .values()
             .map(|t| t.packets_sent.load(std::sync::atomic::Ordering::Relaxed))
-            .sum();
+            .sum::<u64>()
+            + warp_pkts;
 
         let (active_node_id, active_node_name) = match &active_route {
             Some(r) if r.is_tunneled => (r.node_id.clone(), Some(r.label.clone())),
@@ -741,7 +836,7 @@ async fn forward_captured_udp(
     local_port: u16,
     payload: &[u8],
 ) -> Result<()> {
-    let (strategy, routes, tunnels) = {
+    let (strategy, routes, tunnels, warp_opt) = {
         let st = state.read().await;
         let strat = st
             .active_game_id
@@ -753,10 +848,14 @@ async fn forward_captured_udp(
             strat,
             st.route_optimizer.all_metrics(),
             st.active_tunnels.clone(),
+            st.active_warp.clone(),
         )
     };
 
     if tunnels.is_empty() {
+        if let Some(warp) = warp_opt {
+            return warp.send_udp(remote_addr, local_port, payload).await;
+        }
         return Err(anyhow!("no active tunnels connected"));
     }
 

@@ -1,4 +1,4 @@
-name: Build Windows (.exe)
+name: Build Windows Installer (Tauri 2)
 
 on:
   push:
@@ -16,6 +16,11 @@ jobs:
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
       - name: Cache Cargo registry & target
         uses: actions/cache@v4
         with:
@@ -23,68 +28,33 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+            desktop/src-tauri/target
+          key: ${{ runner.os }}-tauri-cargo-${{ hashFiles('**/Cargo.lock') }}
 
-      - name: Setup .NET 8 SDK
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '8.0.x'
-
-      - name: Run Rust tests
+      - name: Run Rust workspace tests
         run: cargo test --workspace
 
-      - name: Run .NET tests
-        run: dotnet test ui/Phantom.sln -c Release
-
-      - name: Build Rust release binaries
-        run: cargo build --release --bin phantom-cli --bin phantom-node
-
-      - name: Publish Phantom.Desktop.exe (win-x64 single-file)
-        run: |
-          dotnet publish ui/Phantom.Desktop/Phantom.Desktop.csproj `
-            -c Release `
-            -r win-x64 `
-            --self-contained true `
-            -p:PublishSingleFile=true `
-            -o dist/PhantomNetwork-win-x64
-
-      - name: Download & bundle signed WinDivert 2.2.2 (x64)
+      - name: Download & stage signed WinDivert 2.2.2 (x64)
         shell: pwsh
         run: |
+          New-Item -ItemType Directory -Force -Path desktop/src-tauri/resources | Out-Null
           $url = "https://github.com/basil00/WinDivert/releases/download/v2.2.2/WinDivert-2.2.2-A.zip"
           Invoke-WebRequest -Uri $url -OutFile WinDivert.zip
           Expand-Archive -Path WinDivert.zip -DestinationPath windivert_tmp -Force
-          Copy-Item windivert_tmp/WinDivert-2.2.2-A/x64/WinDivert.dll dist/PhantomNetwork-win-x64/ -Force
-          Copy-Item windivert_tmp/WinDivert-2.2.2-A/x64/WinDivert64.sys dist/PhantomNetwork-win-x64/ -Force
+          Copy-Item windivert_tmp/WinDivert-2.2.2-A/x64/WinDivert.dll desktop/src-tauri/resources/ -Force
+          Copy-Item windivert_tmp/WinDivert-2.2.2-A/x64/WinDivert64.sys desktop/src-tauri/resources/ -Force
 
-      - name: Stage engine binaries and game database
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path dist/PhantomNetwork-win-x64/data | Out-Null
-          Copy-Item target/release/phantom-cli.exe dist/PhantomNetwork-win-x64/ -Force
-          Copy-Item target/release/phantom-node.exe dist/PhantomNetwork-win-x64/ -Force
-          Copy-Item data/games.json dist/PhantomNetwork-win-x64/data/games.json -Force
+      - name: Install desktop frontend dependencies
+        working-directory: desktop
+        run: npm install
 
-      - name: Build single-file Windows Installer (PhantomNetwork-Setup.exe)
-        shell: pwsh
-        run: |
-          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) {
-            choco install innosetup -y --no-progress
-          }
-          & $iscc installer/PhantomNetwork.iss
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build single-file Windows NSIS Setup Installer (.exe)
+        working-directory: desktop
+        run: npx tauri build --bundles nsis
 
-      - name: Upload PhantomNetwork-Setup.exe (Installer)
+      - name: Upload PhantomNetwork-Setup-win-x64 (.exe installer)
         uses: actions/upload-artifact@v4
         with:
           name: PhantomNetwork-Setup-win-x64
-          path: dist/installer/PhantomNetwork-Setup.exe
-          retention-days: 30
-
-      - name: Upload PhantomNetwork-Portable (ZIP)
-        uses: actions/upload-artifact@v4
-        with:
-          name: PhantomNetwork-Portable-win-x64
-          path: dist/PhantomNetwork-win-x64/
+          path: desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
           retention-days: 30

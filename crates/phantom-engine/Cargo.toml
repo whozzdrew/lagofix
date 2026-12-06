@@ -22,8 +22,9 @@ dirs = { workspace = true }
 rand = { workspace = true }
 base64 = "0.22"
 x25519-dalek = { workspace = true }
-socket2 = { version = "0.5", features = ["all"] }
 if-addrs = "0.13"
+boringtun = "0.7"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 
 [dev-dependencies]
 phantom-node = { path = "../phantom-node" }

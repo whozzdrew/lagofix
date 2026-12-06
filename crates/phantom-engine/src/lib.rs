@@ -10,6 +10,7 @@ pub mod platform;
 pub mod route_optimizer;
 pub mod storage;
 pub mod tunnel;
+pub mod warp;
 
 pub use engine::PhantomEngine;
 pub use ipc_server::{serve_ipc, DEFAULT_IPC_ADDR};
