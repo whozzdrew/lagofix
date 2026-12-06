@@ -1,0 +1,64 @@
+name: Build Windows (.exe)
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registry & target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Run Rust tests
+        run: cargo test --workspace
+
+      - name: Run .NET tests
+        run: dotnet test ui/Phantom.sln -c Release
+
+      - name: Build Rust release binaries
+        run: cargo build --release --bin phantom-cli --bin phantom-node
+
+      - name: Publish Phantom.Desktop.exe (win-x64 single-file)
+        run: |
+          dotnet publish ui/Phantom.Desktop/Phantom.Desktop.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -o dist/PhantomNetwork-win-x64
+
+      - name: Stage engine binaries and game database
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/PhantomNetwork-win-x64/data | Out-Null
+          Copy-Item target/release/phantom-cli.exe dist/PhantomNetwork-win-x64/ -Force
+          Copy-Item target/release/phantom-node.exe dist/PhantomNetwork-win-x64/ -Force
+          Copy-Item data/games.json dist/PhantomNetwork-win-x64/data/games.json -Force
+
+      - name: Upload PhantomNetwork-win-x64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PhantomNetwork-win-x64
+          path: dist/PhantomNetwork-win-x64/
+          retention-days: 30

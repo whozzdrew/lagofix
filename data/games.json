@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-05T00:00:00Z",
+  "games": [
+    {
+      "id": "fortnite",
+      "name": "Fortnite",
+      "executables": ["FortniteClient-Win64-Shipping.exe", "FortniteLauncher.exe"],
+      "default_ports": ["9000-9100/udp", "5222/tcp"],
+      "traffic_class": "GameRealtimeUDP",
+      "multipath_strategy": "redundant_critical",
+      "steam_app_id": null,
+      "epic_app_name": "Fortnite"
+    },
+    {
+      "id": "valorant",
+      "name": "Valorant",
+      "executables": ["VALORANT-Win64-Shipping.exe", "VALORANT.exe"],
+      "default_ports": ["7000-8500/udp", "2099/tcp"],
+      "traffic_class": "GameRealtimeUDP",
+      "multipath_strategy": "redundant_critical",
+      "steam_app_id": null,
+      "epic_app_name": null
+    },
+    {
+      "id": "cs2",
+      "name": "Counter-Strike 2",
+      "executables": ["cs2.exe", "cs2"],
+      "default_ports": ["27015-27050/udp", "27015-27030/tcp"],
+      "traffic_class": "GameRealtimeUDP",
+      "multipath_strategy": "redundant_critical",
+      "steam_app_id": "730",
+      "epic_app_name": null
+    },
+    {
+      "id": "roblox",
+      "name": "Roblox",
+      "executables": ["RobloxPlayerBeta.exe", "RobloxPlayer.exe"],
+      "default_ports": ["49152-65535/udp"],
+      "traffic_class": "GameRealtimeUDP",
+      "multipath_strategy": "single_best",
+      "steam_app_id": null,
+      "epic_app_name": null
+    },
+    {
+      "id": "minecraft",
+      "name": "Minecraft",
+      "executables": ["Minecraft.Windows.exe", "javaw.exe", "java"],
+      "default_ports": ["25565/tcp", "19132-19133/udp"],
+      "traffic_class": "GameHybrid",
+      "multipath_strategy": "single_best",
+      "steam_app_id": null,
+      "epic_app_name": null
+    },
+    {
+      "id": "apex-legends",
+      "name": "Apex Legends",
+      "executables": ["r5apex.exe", "r5apex_dx12.exe"],
+      "default_ports": ["37000-39000/udp", "443/tcp"],
+      "traffic_class": "GameRealtimeUDP",
+      "multipath_strategy": "redundant_critical",
+      "steam_app_id": "1172470",
+      "epic_app_name": null
+    },
+    {
+      "id": "rocket-league",
+      "name": "Rocket League",
+      "executables": ["RocketLeague.exe"],
+      "default_ports": ["7000-9000/udp"],
+      "traffic_class": "GameRealtimeUDP",
+      "multipath_strategy": "redundant_critical",
+      "steam_app_id": "252950",
+      "epic_app_name": "Sugar"
+    },
+    {
+      "id": "overwatch-2",
+      "name": "Overwatch 2",
+      "executables": ["Overwatch.exe"],
+      "default_ports": ["26503-37240/udp", "1119/tcp"],
+      "traffic_class": "GameRealtimeUDP",
+      "multipath_strategy": "redundant_critical",
+      "steam_app_id": "2357570",
+      "epic_app_name": null
+    },
+    {
+      "id": "league-of-legends",
+      "name": "League of Legends",
+      "executables": ["League of Legends.exe", "LeagueClientUx.exe"],
+      "default_ports": ["5000-5500/udp", "2099/tcp"],
+      "traffic_class": "GameRealtimeUDP",
+      "multipath_strategy": "single_best",
+      "steam_app_id": null,
+      "epic_app_name": null
+    },
+    {
+      "id": "gta-v",
+      "name": "GTA V",
+      "executables": ["GTA5.exe", "GTA5_Enhanced.exe"],
+      "default_ports": ["6672/udp", "61455-61458/udp"],
+      "traffic_class": "GamePeerAndRelay",
+      "multipath_strategy": "single_best",
+      "steam_app_id": "271590",
+      "epic_app_name": "9d2d0eb64d5c44529cece33fe2a46482"
+    },
+    {
+      "id": "call-of-duty",
+      "name": "Call of Duty",
+      "executables": ["cod.exe", "cod23-cod.exe"],
+      "default_ports": ["3074/udp", "3074/tcp", "27014-27050/tcp"],
+      "traffic_class": "GameRealtimeUDP",
+      "multipath_strategy": "redundant_critical",
+      "steam_app_id": "1938090",
+      "epic_app_name": null
+    },
+    {
+      "id": "rainbow-six-siege",
+      "name": "Rainbow Six Siege",
+      "executables": ["RainbowSix.exe", "RainbowSix_Vulkan.exe", "RainbowSix_BE.exe"],
+      "default_ports": ["6015/udp", "10000-10099/udp"],
+      "traffic_class": "GameRealtimeUDP",
+      "multipath_strategy": "redundant_critical",
+      "steam_app_id": "359550",
+      "epic_app_name": null
+    },
+    {
+      "id": "pubg",
+      "name": "PUBG",
+      "executables": ["TslGame.exe"],
+      "default_ports": ["7000-7999/udp"],
+      "traffic_class": "GameRealtimeUDP",
+      "multipath_strategy": "redundant_critical",
+      "steam_app_id": "578080",
+      "epic_app_name": null
+    },
+    {
+      "id": "warzone",
+      "name": "Warzone",
+      "executables": ["cod.exe", "ModernWarfare.exe"],
+      "default_ports": ["3074/udp", "3478-3480/udp"],
+      "traffic_class": "GameRealtimeUDP",
+      "multipath_strategy": "redundant_critical",
+      "steam_app_id": "1962663",
+      "epic_app_name": null
+    }
+  ]
+}

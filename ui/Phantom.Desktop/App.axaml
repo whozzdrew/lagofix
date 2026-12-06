@@ -1,0 +1,81 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Phantom.Desktop.App"
+             RequestedThemeVariant="Dark">
+  <Application.Styles>
+    <FluentTheme />
+
+    <Style Selector="Window">
+      <Setter Property="Background" Value="#0A0B0E" />
+      <Setter Property="Foreground" Value="#F1F5F9" />
+      <Setter Property="FontFamily" Value="Inter, Segoe UI, sans-serif" />
+    </Style>
+
+    <Style Selector="Border.Card">
+      <Setter Property="Background" Value="#111318" />
+      <Setter Property="BorderBrush" Value="#1E222A" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="16" />
+    </Style>
+
+    <Style Selector="Button.TopNav">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#94A3B8" />
+      <Setter Property="Padding" Value="12,6" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="Medium" />
+    </Style>
+    <Style Selector="Button.TopNav:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#161920" />
+      <Setter Property="Foreground" Value="#F8FAFC" />
+    </Style>
+
+    <Style Selector="Button.CatItem">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#64748B" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="Padding" Value="4,6" />
+      <Setter Property="FontSize" Value="13" />
+    </Style>
+    <Style Selector="Button.CatItem:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#F1F5F9" />
+    </Style>
+
+    <Style Selector="Button.Primary">
+      <Setter Property="Background" Value="#E11D48" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+      <Setter Property="Padding" Value="16,9" />
+      <Setter Property="CornerRadius" Value="7" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.Primary:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#F43F5E" />
+    </Style>
+
+    <Style Selector="Button.Outline">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="#2D333F" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Foreground" Value="#E2E8F0" />
+      <Setter Property="Padding" Value="14,7" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="Button.Outline:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#171A21" />
+    </Style>
+
+    <Style Selector="Button.GameTile">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="8,10" />
+      <Setter Property="CornerRadius" Value="10" />
+    </Style>
+    <Style Selector="Button.GameTile:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#14171F" />
+    </Style>
+  </Application.Styles>
+</Application>

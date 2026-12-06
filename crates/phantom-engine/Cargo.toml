@@ -1,0 +1,40 @@
+[package]
+name = "phantom-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+phantom-proto = { path = "../phantom-proto" }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+anyhow = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+bytes = { workspace = true }
+chrono = { workspace = true }
+uuid = { workspace = true }
+rusqlite = { workspace = true }
+sysinfo = { workspace = true }
+dirs = { workspace = true }
+rand = { workspace = true }
+base64 = "0.22"
+x25519-dalek = { workspace = true }
+socket2 = { version = "0.5", features = ["all"] }
+if-addrs = "0.13"
+
+[dev-dependencies]
+phantom-node = { path = "../phantom-node" }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Networking_WinSock",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Pipes",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+] }

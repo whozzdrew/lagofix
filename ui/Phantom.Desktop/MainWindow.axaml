@@ -1,0 +1,458 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:Phantom.Desktop.Controls"
+        x:Class="Phantom.Desktop.MainWindow"
+        Title="Phantom Network"
+        Width="1240" Height="780"
+        MinWidth="1024" MinHeight="660"
+        ExtendClientAreaToDecorationsHint="True">
+
+  <Grid RowDefinitions="56,*">
+    <!-- Subtle top-center crimson ambient glow -->
+    <Border Grid.RowSpan="2" IsHitTestVisible="False">
+      <Border.Background>
+        <RadialGradientBrush Center="50%,0%" GradientOrigin="50%,0%" RadiusX="45%" RadiusY="35%">
+          <GradientStop Color="#2B0B12" Offset="0.0"/>
+          <GradientStop Color="#0A0B0E" Offset="1.0"/>
+        </RadialGradientBrush>
+      </Border.Background>
+    </Border>
+
+    <!-- Top Bar -->
+    <Border Grid.Row="0" Padding="20,0" BorderBrush="#161920" BorderThickness="0,0,0,1">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+        <!-- Master Phantom ON/OFF Toggle -->
+        <Button Background="Transparent" Padding="0" Command="{Binding ToggleOptimizationCommand}" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <Border Width="38" Height="20" CornerRadius="10" Background="#16A34A" Padding="2">
+              <Ellipse Width="16" Height="16" Fill="#FFFFFF" HorizontalAlignment="Right" IsVisible="{Binding IsOptimizing}"/>
+            </Border>
+            <TextBlock Text="{Binding MasterToggleLabel}" FontSize="13" FontWeight="SemiBold" Foreground="#F8FAFC" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+
+        <!-- Clean Top Navigation -->
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <Button Classes="TopNav" Content="Connections" Tag="Dashboard" Click="OnNavClick"/>
+          <Button Classes="TopNav" Content="Library" Tag="Games" Click="OnNavClick"/>
+          <Button Classes="TopNav" Content="Monitoring" Tag="Monitoring" Click="OnNavClick"/>
+          <Button Classes="TopNav" Content="Nodes" Tag="Nodes" Click="OnNavClick"/>
+          <Button Classes="TopNav" Content="Diagnostics" Tag="Diagnostics" Click="OnNavClick"/>
+          <Button Classes="TopNav" Content="History" Tag="History" Click="OnNavClick"/>
+          <Button Classes="TopNav" Content="Settings" Tag="Settings" Click="OnNavClick"/>
+        </StackPanel>
+
+        <!-- Global Search -->
+        <TextBox Grid.Column="2" Width="210" Height="32" Watermark="Search..." Text="{Binding GameSearchQuery}"
+                 Background="#14171E" BorderBrush="#222630" CornerRadius="6" VerticalAlignment="Center" Margin="0,0,16,0"/>
+
+        <!-- Minimal Window Controls -->
+        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Classes="TopNav" Content="—" Click="OnMinimizeClick" Padding="8,4"/>
+          <Button Classes="TopNav" Content="✕" Click="OnCloseClick" Padding="8,4"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Main View Host -->
+    <Grid Grid.Row="1">
+      <!-- LIBRARY VIEW (Default, matching ExitLag-style 7-col grid) -->
+      <Grid x:Name="ViewGames" ColumnDefinitions="150,*,24" Margin="28,22,12,20">
+        <!-- Left Programs Category Column -->
+        <StackPanel Grid.Column="0" Spacing="18" Margin="0,4,16,0">
+          <TextBlock Text="Library" FontSize="22" FontWeight="SemiBold" Foreground="#F8FAFC"/>
+          <StackPanel Spacing="6">
+            <TextBlock Text="Programs" FontSize="13" FontWeight="SemiBold" Foreground="#E2E8F0" Margin="4,0,0,4"/>
+            <Button Classes="CatItem" Content="All" Command="{Binding SetCategoryCommand}" CommandParameter="All"/>
+            <Button Classes="CatItem" Content="Games" Foreground="#F43F5E" FontWeight="SemiBold" Command="{Binding SetCategoryCommand}" CommandParameter="Games"/>
+            <Button Classes="CatItem" Content="Browser" Command="{Binding SetCategoryCommand}" CommandParameter="Browser"/>
+            <Button Classes="CatItem" Content="Voice" Command="{Binding SetCategoryCommand}" CommandParameter="Voice"/>
+            <Button Classes="CatItem" Content="Launcher" Command="{Binding SetCategoryCommand}" CommandParameter="Launcher"/>
+            <Button Classes="CatItem" Content="Streaming" Command="{Binding SetCategoryCommand}" CommandParameter="Streaming"/>
+            <Button Classes="CatItem" Content="Emulator" Command="{Binding SetCategoryCommand}" CommandParameter="Emulator"/>
+          </StackPanel>
+        </StackPanel>
+
+        <!-- Center Search + 7-Column Icon Grid -->
+        <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,16">
+            <TextBlock Text="{Binding SelectedLibraryCategory}" FontSize="14" Foreground="#94A3B8" VerticalAlignment="Center"/>
+            <Button Grid.Column="1" Classes="Outline" Content="Scan Installed" Command="{Binding ScanGamesCommand}" Margin="0,0,10,0"/>
+            <Button Grid.Column="2" Classes="Outline" Content="Add / Request game" Command="{Binding ToggleAddGameModalCommand}"/>
+          </Grid>
+
+          <TextBox Grid.Row="1" Height="38" Watermark="Search for a game, category or theme" Text="{Binding GameSearchQuery}"
+                   Background="#12141A" BorderBrush="#232732" CornerRadius="6" Margin="0,0,0,20"/>
+
+          <ScrollViewer Grid.Row="2">
+            <ItemsControl ItemsSource="{Binding FilteredGames}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <UniformGrid Columns="7"/>
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Button Classes="GameTile" Command="{Binding $parent[Window].DataContext.SelectGameCommand}" CommandParameter="{Binding}">
+                    <StackPanel Spacing="8" HorizontalAlignment="Center" Width="108">
+                      <Grid Width="64" Height="56" HorizontalAlignment="Center">
+                        <!-- Rounded Square Game Emblem -->
+                        <Border Width="54" Height="54" CornerRadius="12" Background="{Binding BadgeColor}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding BadgeText}" FontSize="15" FontWeight="Bold" Foreground="#FFFFFF"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <!-- Running Status Dot -->
+                        <Ellipse Width="9" Height="9" Fill="#10B981" Stroke="#0A0B0E" StrokeThickness="1.5"
+                                 IsVisible="{Binding IsRunning}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="2,0,0,0"/>
+                        <!-- Subtle 3-dot indicator -->
+                        <TextBlock Text="⋮" FontSize="14" Foreground="#64748B" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-2,0,0"/>
+                      </Grid>
+                      <TextBlock Text="{Binding Name}" FontSize="12" Foreground="#CBD5E1" TextAlignment="Center" TextWrapping="Wrap" MaxLines="2"/>
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Grid>
+
+        <!-- Right A-Z Quick Index Rail -->
+        <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
+          <TextBlock Text="#" FontSize="10" Foreground="#475569" HorizontalAlignment="Center"/>
+          <TextBlock Text="A" FontSize="10" Foreground="#475569" HorizontalAlignment="Center"/>
+          <TextBlock Text="C" FontSize="10" Foreground="#475569" HorizontalAlignment="Center"/>
+          <TextBlock Text="F" FontSize="10" Foreground="#475569" HorizontalAlignment="Center"/>
+          <TextBlock Text="G" FontSize="10" Foreground="#475569" HorizontalAlignment="Center"/>
+          <TextBlock Text="L" FontSize="10" Foreground="#475569" HorizontalAlignment="Center"/>
+          <TextBlock Text="M" FontSize="10" Foreground="#475569" HorizontalAlignment="Center"/>
+          <TextBlock Text="O" FontSize="10" Foreground="#475569" HorizontalAlignment="Center"/>
+          <TextBlock Text="P" FontSize="10" Foreground="#475569" HorizontalAlignment="Center"/>
+          <TextBlock Text="R" FontSize="10" Foreground="#475569" HorizontalAlignment="Center"/>
+          <TextBlock Text="V" FontSize="10" Foreground="#475569" HorizontalAlignment="Center"/>
+          <TextBlock Text="W" FontSize="10" Foreground="#475569" HorizontalAlignment="Center"/>
+        </StackPanel>
+
+        <!-- Slide-over Game Profile Drawer when a game is clicked -->
+        <Border Grid.Column="1" Background="#12141B" BorderBrush="#262B36" BorderThickness="1" CornerRadius="12" Padding="20"
+                Width="340" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,56,12,0"
+                IsVisible="{Binding SelectedGame, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="{Binding SelectedGame.Name}" FontSize="16" FontWeight="SemiBold"/>
+              <Button Grid.Column="1" Classes="TopNav" Content="✕" Command="{Binding ClearSelectedGameCommand}" Padding="6,2"/>
+            </Grid>
+            <TextBlock Text="{Binding SelectedGame.TrafficClass, StringFormat='Profile: {0}'}" FontSize="12" Foreground="#94A3B8"/>
+            <TextBlock Text="Preferred Region" FontSize="11" Foreground="#64748B"/>
+            <TextBox Text="{Binding SelectedGame.PreferredRegion}" Watermark="auto"/>
+            <CheckBox Content="Auto-optimize on game launch" IsChecked="{Binding SelectedGame.AutoOptimize}"/>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Classes="Primary" Content="Apply &amp; Optimize" Command="{Binding ToggleOptimizationCommand}"/>
+              <Button Classes="Outline" Content="Save Profile" Command="{Binding SaveSelectedGameProfileCommand}"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- Add Custom Game Modal -->
+        <Border Grid.Column="1" Background="#12141B" BorderBrush="#262B36" BorderThickness="1" CornerRadius="12" Padding="20"
+                Width="360" HorizontalAlignment="Center" VerticalAlignment="Center"
+                IsVisible="{Binding IsAddGameModalOpen}">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="Add Custom Game" FontSize="16" FontWeight="SemiBold"/>
+              <Button Grid.Column="1" Classes="TopNav" Content="✕" Command="{Binding ToggleAddGameModalCommand}" Padding="6,2"/>
+            </Grid>
+            <TextBox Watermark="Game Name" Text="{Binding NewGameName}"/>
+            <TextBox Watermark="Executable (e.g. game.exe)" Text="{Binding NewGameExe}"/>
+            <TextBox Watermark="Ports (e.g. 27015/udp)" Text="{Binding NewGamePorts}"/>
+            <Button Classes="Primary" Content="Add to Library" Command="{Binding AddCustomGameCommand}"/>
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <!-- CONNECTIONS / DASHBOARD VIEW -->
+      <ScrollViewer x:Name="ViewDashboard" IsVisible="False" Padding="28">
+        <StackPanel Spacing="16">
+          <Border Classes="Card">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="4">
+                <TextBlock Text="{Binding ConnectionBadge}" FontSize="20" FontWeight="SemiBold"/>
+                <TextBlock Text="{Binding StatusMessage}" FontSize="12" Foreground="#94A3B8"/>
+                <StackPanel Orientation="Horizontal" Spacing="16" Margin="0,6,0,0">
+                  <TextBlock Text="{Binding CurrentGameName, StringFormat='Game: {0}'}" FontSize="12" Foreground="#CBD5E1"/>
+                  <TextBlock Text="{Binding SelectedRegion, StringFormat='Region: {0}'}" FontSize="12" Foreground="#CBD5E1"/>
+                  <TextBlock Text="{Binding ActiveNodeName, StringFormat='Node: {0}'}" FontSize="12" Foreground="#CBD5E1"/>
+                  <TextBlock Text="{Binding PublicIp, StringFormat='IP: {0}'}" FontSize="12" Foreground="#64748B"/>
+                </StackPanel>
+              </StackPanel>
+              <Button Grid.Column="1" Classes="Primary" Content="{Binding OptimizeButtonText}" Command="{Binding ToggleOptimizationCommand}" VerticalAlignment="Center"/>
+            </Grid>
+          </Border>
+
+          <UniformGrid Columns="3" Rows="2">
+            <Border Classes="Card" Margin="0,0,10,10">
+              <StackPanel Spacing="4">
+                <TextBlock Text="LATENCY" FontSize="11" Foreground="#64748B"/>
+                <TextBlock Text="{Binding LatencyMs, StringFormat='{}{0:0.0} ms'}" FontSize="24" FontWeight="SemiBold"/>
+              </StackPanel>
+            </Border>
+            <Border Classes="Card" Margin="0,0,10,10">
+              <StackPanel Spacing="4">
+                <TextBlock Text="JITTER" FontSize="11" Foreground="#64748B"/>
+                <TextBlock Text="{Binding JitterMs, StringFormat='{}{0:0.0} ms'}" FontSize="24" FontWeight="SemiBold"/>
+              </StackPanel>
+            </Border>
+            <Border Classes="Card" Margin="0,0,0,10">
+              <StackPanel Spacing="4">
+                <TextBlock Text="PACKET LOSS" FontSize="11" Foreground="#64748B"/>
+                <TextBlock Text="{Binding PacketLossPct, StringFormat='{}{0:0.0}%'}" FontSize="24" FontWeight="SemiBold"/>
+              </StackPanel>
+            </Border>
+            <Border Classes="Card" Margin="0,0,10,0">
+              <StackPanel Spacing="4">
+                <TextBlock Text="STABILITY SCORE" FontSize="11" Foreground="#64748B"/>
+                <TextBlock Text="{Binding StabilityScore, StringFormat='{}{0:0.0} / 100'}" FontSize="24" FontWeight="SemiBold" Foreground="#10B981"/>
+              </StackPanel>
+            </Border>
+            <Border Classes="Card" Margin="0,0,10,0">
+              <StackPanel Spacing="4">
+                <TextBlock Text="ROUTE SWITCHES" FontSize="11" Foreground="#64748B"/>
+                <TextBlock Text="{Binding RouteSwitches}" FontSize="24" FontWeight="SemiBold"/>
+              </StackPanel>
+            </Border>
+            <Border Classes="Card">
+              <StackPanel Spacing="4">
+                <TextBlock Text="PACKETS TUNNELED" FontSize="11" Foreground="#64748B"/>
+                <TextBlock Text="{Binding PacketsTunneled}" FontSize="24" FontWeight="SemiBold"/>
+              </StackPanel>
+            </Border>
+          </UniformGrid>
+
+          <Border Classes="Card">
+            <StackPanel Spacing="10">
+              <TextBlock Text="Evaluated Routes" FontSize="14" FontWeight="SemiBold"/>
+              <ItemsControl ItemsSource="{Binding Routes}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border BorderBrush="#1C2129" BorderThickness="0,0,0,1" Padding="0,8">
+                      <Grid ColumnDefinitions="2*,1*,1*,1*,1*,1*">
+                        <TextBlock Text="{Binding Label}" FontSize="13"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Region}" FontSize="12" Foreground="#94A3B8"/>
+                        <TextBlock Grid.Column="2" Text="{Binding RttMs, StringFormat='{}{0:0.0} ms'}" FontSize="12"/>
+                        <TextBlock Grid.Column="3" Text="{Binding JitterMs, StringFormat='±{0:0.0} ms'}" FontSize="12" Foreground="#94A3B8"/>
+                        <TextBlock Grid.Column="4" Text="{Binding PacketLossPct, StringFormat='{}{0:0.0}% loss'}" FontSize="12" Foreground="#94A3B8"/>
+                        <TextBlock Grid.Column="5" Text="{Binding StabilityScore, StringFormat='Score {0:0}'}" FontSize="12" Foreground="#10B981" HorizontalAlignment="Right"/>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- MONITORING VIEW -->
+      <ScrollViewer x:Name="ViewMonitoring" IsVisible="False" Padding="28">
+        <StackPanel Spacing="14">
+          <TextBlock Text="Real-Time Telemetry" FontSize="20" FontWeight="SemiBold"/>
+          <UniformGrid Columns="2" Rows="3">
+            <Border Classes="Card" Margin="0,0,10,10">
+              <StackPanel Spacing="6">
+                <TextBlock Text="{Binding LatencyMs, StringFormat='Latency ({0:0.0} ms)'}" FontSize="12" Foreground="#94A3B8"/>
+                <controls:SparklineChart Height="110" Values="{Binding LatencySeries}" StrokeBrush="#E11D48"/>
+              </StackPanel>
+            </Border>
+            <Border Classes="Card" Margin="0,0,0,10">
+              <StackPanel Spacing="6">
+                <TextBlock Text="{Binding JitterMs, StringFormat='Jitter ({0:0.0} ms)'}" FontSize="12" Foreground="#94A3B8"/>
+                <controls:SparklineChart Height="110" Values="{Binding JitterSeries}" StrokeBrush="#F59E0B"/>
+              </StackPanel>
+            </Border>
+            <Border Classes="Card" Margin="0,0,10,10">
+              <StackPanel Spacing="6">
+                <TextBlock Text="{Binding PacketLossPct, StringFormat='Packet Loss ({0:0.0}%)'}" FontSize="12" Foreground="#94A3B8"/>
+                <controls:SparklineChart Height="110" Values="{Binding LossSeries}" StrokeBrush="#EF4444"/>
+              </StackPanel>
+            </Border>
+            <Border Classes="Card" Margin="0,0,0,10">
+              <StackPanel Spacing="6">
+                <TextBlock Text="{Binding StabilityScore, StringFormat='Stability Score ({0:0.0})'}" FontSize="12" Foreground="#94A3B8"/>
+                <controls:SparklineChart Height="110" Values="{Binding StabilitySeries}" StrokeBrush="#10B981"/>
+              </StackPanel>
+            </Border>
+            <Border Classes="Card" Margin="0,0,10,0">
+              <StackPanel Spacing="6">
+                <TextBlock Text="{Binding DownloadKbps, StringFormat='Download ({0:0.0} kbps)'}" FontSize="12" Foreground="#94A3B8"/>
+                <controls:SparklineChart Height="110" Values="{Binding DownloadSeries}" StrokeBrush="#3B82F6"/>
+              </StackPanel>
+            </Border>
+            <Border Classes="Card">
+              <StackPanel Spacing="6">
+                <TextBlock Text="{Binding UploadKbps, StringFormat='Upload ({0:0.0} kbps)'}" FontSize="12" Foreground="#94A3B8"/>
+                <controls:SparklineChart Height="110" Values="{Binding UploadSeries}" StrokeBrush="#A78BFA"/>
+              </StackPanel>
+            </Border>
+          </UniformGrid>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- NODES VIEW -->
+      <ScrollViewer x:Name="ViewNodes" IsVisible="False" Padding="28">
+        <StackPanel Spacing="16">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Optimization Relay Nodes" FontSize="20" FontWeight="SemiBold"/>
+            <Button Grid.Column="1" Classes="Outline" Content="Probe All Nodes" Command="{Binding ProbeNodesCommand}"/>
+          </Grid>
+
+          <Border Classes="Card">
+            <StackPanel Spacing="8">
+              <TextBlock Text="Add Community or Self-Hosted Node" FontSize="14" FontWeight="SemiBold"/>
+              <Grid ColumnDefinitions="*,*,*,90,2*,Auto">
+                <TextBox Watermark="Name" Text="{Binding NewNodeName}" Margin="0,0,8,0"/>
+                <TextBox Grid.Column="1" Watermark="Region (us-east)" Text="{Binding NewNodeRegion}" Margin="0,0,8,0"/>
+                <TextBox Grid.Column="2" Watermark="Host / IP" Text="{Binding NewNodeHost}" Margin="0,0,8,0"/>
+                <TextBox Grid.Column="3" Watermark="Port" Text="{Binding NewNodePort}" Margin="0,0,8,0"/>
+                <TextBox Grid.Column="4" Watermark="X25519 Public Key (base64)" Text="{Binding NewNodePubKey}" Margin="0,0,8,0"/>
+                <Button Grid.Column="5" Classes="Primary" Content="Add" Command="{Binding AddCustomNodeCommand}"/>
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="Card">
+            <ItemsControl ItemsSource="{Binding Nodes}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border BorderBrush="#1C2129" BorderThickness="0,0,0,1" Padding="0,8">
+                    <Grid ColumnDefinitions="2*,1*,1*,1*,1*,Auto">
+                      <TextBlock Text="{Binding Name}" FontSize="13"/>
+                      <TextBlock Grid.Column="1" Text="{Binding Region}" FontSize="12" Foreground="#94A3B8"/>
+                      <TextBlock Grid.Column="2" Text="{Binding RttMs, StringFormat='{}{0:0.0} ms'}" FontSize="12"/>
+                      <TextBlock Grid.Column="3" Text="{Binding LoadPct, StringFormat='Load {0}%'}" FontSize="12" Foreground="#94A3B8"/>
+                      <TextBlock Grid.Column="4" Text="{Binding Healthy, StringFormat='Healthy: {0}'}" FontSize="12"/>
+                      <Button Grid.Column="5" Classes="Outline" Content="Remove" Command="{Binding $parent[Window].DataContext.RemoveNodeCommand}" CommandParameter="{Binding Id}"/>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- DIAGNOSTICS VIEW -->
+      <ScrollViewer x:Name="ViewDiagnostics" IsVisible="False" Padding="28">
+        <StackPanel Spacing="16">
+          <Grid ColumnDefinitions="*,Auto,Auto">
+            <TextBox Watermark="Target host or IP (e.g. 1.1.1.1)" Text="{Binding DiagTarget}" Margin="0,0,10,0"/>
+            <Button Grid.Column="1" Classes="Primary" Content="Run Diagnostics" Command="{Binding RunDiagnosticsCommand}" Margin="0,0,8,0"/>
+            <Button Grid.Column="2" Classes="Outline" Content="Export Report" Command="{Binding ExportReportCommand}"/>
+          </Grid>
+
+          <Border Classes="Card">
+            <TextBlock Text="{Binding DiagnosticsSummary}" FontSize="13" TextWrapping="Wrap"/>
+          </Border>
+
+          <Border Classes="Card" IsVisible="{Binding DiagnosticsReport, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <StackPanel Spacing="10">
+              <TextBlock Text="DNS Benchmark" FontSize="14" FontWeight="SemiBold"/>
+              <ItemsControl ItemsSource="{Binding DiagnosticsReport.DnsResults}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Grid ColumnDefinitions="1*,1*,1*,1*" Margin="0,4">
+                      <TextBlock Text="{Binding ResolverName}" FontSize="12"/>
+                      <TextBlock Grid.Column="1" Text="{Binding ResolverIp}" FontSize="12" Foreground="#94A3B8"/>
+                      <TextBlock Grid.Column="2" Text="{Binding LatencyMs, StringFormat='{}{0:0.0} ms'}" FontSize="12"/>
+                      <TextBlock Grid.Column="3" Text="{Binding Success, StringFormat='OK: {0}'}" FontSize="12"/>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <TextBlock Text="ISP Traceroute Hops" FontSize="14" FontWeight="SemiBold" Margin="0,10,0,0"/>
+              <ItemsControl ItemsSource="{Binding DiagnosticsReport.IspHops}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Grid ColumnDefinitions="60,2*,1*,1*" Margin="0,3">
+                      <TextBlock Text="{Binding Hop, StringFormat='#{0}'}" FontSize="12" Foreground="#94A3B8"/>
+                      <TextBlock Grid.Column="1" Text="{Binding Ip}" FontSize="12"/>
+                      <TextBlock Grid.Column="2" Text="{Binding RttMs, StringFormat='{}{0:0.0} ms'}" FontSize="12"/>
+                      <TextBlock Grid.Column="3" Text="{Binding LossPct, StringFormat='{}{0:0}% loss'}" FontSize="12" Foreground="#94A3B8"/>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- HISTORY VIEW -->
+      <ScrollViewer x:Name="ViewHistory" IsVisible="False" Padding="28">
+        <StackPanel Spacing="16">
+          <TextBlock Text="Session History" FontSize="20" FontWeight="SemiBold"/>
+          <Border Classes="Card">
+            <ItemsControl ItemsSource="{Binding Sessions}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border BorderBrush="#1C2129" BorderThickness="0,0,0,1" Padding="0,8">
+                    <Grid ColumnDefinitions="2*,1*,1*,1*,1*,1*">
+                      <TextBlock Text="{Binding GameName}" FontSize="13" FontWeight="SemiBold"/>
+                      <TextBlock Grid.Column="1" Text="{Binding Mode}" FontSize="12" Foreground="#94A3B8"/>
+                      <TextBlock Grid.Column="2" Text="{Binding BaselineRttMs, StringFormat='Base {0:0.0} ms'}" FontSize="12"/>
+                      <TextBlock Grid.Column="3" Text="{Binding OptimizedRttMs, StringFormat='Active {0:0.0} ms'}" FontSize="12" Foreground="#10B981"/>
+                      <TextBlock Grid.Column="4" Text="{Binding AvgJitterMs, StringFormat='±{0:0.0} ms'}" FontSize="12"/>
+                      <TextBlock Grid.Column="5" Text="{Binding PacketLossPct, StringFormat='{}{0:0.0}% loss'}" FontSize="12"/>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- SETTINGS VIEW -->
+      <ScrollViewer x:Name="ViewSettings" IsVisible="False" Padding="28">
+        <StackPanel Spacing="16">
+          <TextBlock Text="Engine &amp; Application Settings" FontSize="20" FontWeight="SemiBold"/>
+          <Border Classes="Card">
+            <StackPanel Spacing="10">
+              <CheckBox Content="Automatic optimization" IsChecked="{Binding Settings.AutoOptimize}"/>
+              <CheckBox Content="Launch on Windows startup" IsChecked="{Binding Settings.LaunchOnStartup}"/>
+              <CheckBox Content="Start optimization when a supported game launches" IsChecked="{Binding Settings.StartOnGameLaunch}"/>
+              <CheckBox Content="DNS leak prevention" IsChecked="{Binding Settings.DnsLeakPrevention}"/>
+              <CheckBox Content="Desktop notifications" IsChecked="{Binding Settings.NotificationsEnabled}"/>
+
+              <TextBlock Text="Preferred Region" FontSize="12" Foreground="#94A3B8" Margin="0,6,0,0"/>
+              <TextBox Text="{Binding Settings.PreferredRegion}" Width="240" HorizontalAlignment="Left"/>
+
+              <TextBlock Text="Tunnel MTU" FontSize="12" Foreground="#94A3B8"/>
+              <TextBox Text="{Binding Settings.Mtu}" Width="140" HorizontalAlignment="Left"/>
+
+              <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,8,0,0">
+                <Button Classes="Primary" Content="Save Settings" Command="{Binding SaveSettingsCommand}"/>
+                <TextBlock Text="{Binding SettingsStatus}" VerticalAlignment="Center" FontSize="12" Foreground="#10B981"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="Card">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Engine Logs" FontSize="14" FontWeight="SemiBold"/>
+                <Button Grid.Column="1" Classes="Outline" Content="Refresh" Command="{Binding RefreshLogsCommand}"/>
+              </Grid>
+              <ListBox ItemsSource="{Binding Logs}" Background="Transparent" MaxHeight="200">
+                <ListBox.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding}" FontFamily="Consolas, monospace" FontSize="11" Foreground="#94A3B8"/>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </Grid>
+</Window>
