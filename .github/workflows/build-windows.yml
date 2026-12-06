@@ -48,6 +48,15 @@ jobs:
             -p:PublishSingleFile=true `
             -o dist/PhantomNetwork-win-x64
 
+      - name: Download & bundle signed WinDivert 2.2.2 (x64)
+        shell: pwsh
+        run: |
+          $url = "https://github.com/basil00/WinDivert/releases/download/v2.2.2/WinDivert-2.2.2-A.zip"
+          Invoke-WebRequest -Uri $url -OutFile WinDivert.zip
+          Expand-Archive -Path WinDivert.zip -DestinationPath windivert_tmp -Force
+          Copy-Item windivert_tmp/WinDivert-2.2.2-A/x64/WinDivert.dll dist/PhantomNetwork-win-x64/ -Force
+          Copy-Item windivert_tmp/WinDivert-2.2.2-A/x64/WinDivert64.sys dist/PhantomNetwork-win-x64/ -Force
+
       - name: Stage engine binaries and game database
         shell: pwsh
         run: |

@@ -4,7 +4,9 @@ use crate::game_detector::GameDetector;
 use crate::monitor::{detect_public_ip, list_network_adapters, BandwidthMonitor};
 use crate::multipath::{MultipathScheduler, ReorderBuffer};
 use crate::node_manager::NodeManager;
-use crate::platform::windows_divert::{check_redirector_capability, set_launch_on_startup};
+use crate::platform::windows_divert::{
+    build_windivert_filter, check_redirector_capability, set_launch_on_startup, ActiveRedirector,
+};
 use crate::route_optimizer::RouteOptimizer;
 use crate::storage::Storage;
 use crate::tunnel::TunnelSession;
@@ -40,6 +42,7 @@ pub struct EngineState {
     pub multipath: MultipathScheduler,
     pub reorder_buffer: ReorderBuffer,
     pub active_tunnels: HashMap<String, Arc<TunnelSession>>,
+    pub active_redirector: Option<Arc<ActiveRedirector>>,
     pub active_session_record: Option<SessionRecord>,
     pub last_diagnostics: Option<DiagnosticsReport>,
     pub baseline_latency_ms: Option<f64>,
@@ -138,6 +141,7 @@ impl PhantomEngine {
                 multipath: MultipathScheduler::new(),
                 reorder_buffer: ReorderBuffer::new(Duration::from_millis(25)),
                 active_tunnels: HashMap::new(),
+                active_redirector: None,
                 active_session_record: None,
                 last_diagnostics: None,
                 baseline_latency_ms: None,
@@ -294,27 +298,41 @@ impl PhantomEngine {
     ) -> Result<TelemetrySnapshot> {
         let _ = self.nodes.write().await.probe_all().await;
 
-        let (game_name, region, mtu, healthy_nodes) = {
+        let (game_name, region, mtu, dns_leak_prev, game_ports, discovered_eps, healthy_nodes) = {
             let st = self.state.read().await;
-            let gname = game_id
+            let game_ref = game_id
                 .as_ref()
-                .and_then(|id| st.games.iter().find(|g| &g.id == id))
+                .and_then(|id| st.games.iter().find(|g| &g.id == id));
+            let gname = game_ref
                 .map(|g| g.name.clone())
                 .unwrap_or_else(|| "General Traffic".to_string());
+            let gports = game_ref
+                .map(|g| g.default_ports.clone())
+                .unwrap_or_default();
             let reg = region_override
                 .clone()
-                .or_else(|| {
-                    game_id
-                        .as_ref()
-                        .and_then(|id| st.games.iter().find(|g| &g.id == id))
-                        .and_then(|g| g.preferred_region.clone())
-                })
+                .or_else(|| game_ref.and_then(|g| g.preferred_region.clone()))
                 .unwrap_or_else(|| st.settings.preferred_region.clone());
+            let eps: Vec<SocketAddr> = st
+                .discovered_endpoints
+                .iter()
+                .filter_map(|s| s.parse().ok())
+                .collect();
             let healthy = self.nodes.read().await.healthy_nodes(Some(&reg));
-            (gname, reg, st.settings.mtu, healthy)
+            (
+                gname,
+                reg,
+                st.settings.mtu,
+                st.settings.dns_leak_prevention,
+                gports,
+                eps,
+                healthy,
+            )
         };
 
         let mut connected_tunnels = HashMap::new();
+        let mut tunnel_receivers = Vec::new();
+        let mut relay_addrs = Vec::new();
         let mut active_node_id = None;
         let mut active_node_name = None;
 
@@ -334,15 +352,61 @@ impl PhantomEngine {
                 )
                 .await
                 {
-                    Ok((sess, _rx)) => {
+                    Ok((sess, rx)) => {
                         if active_node_id.is_none() {
                             active_node_id = Some(node.id.clone());
                             active_node_name = Some(node.name.clone());
                         }
+                        relay_addrs.push(addr);
                         connected_tunnels.insert(node.id.clone(), Arc::new(sess));
+                        tunnel_receivers.push(rx);
                     }
                     Err(e) => {
                         warn!("Failed to connect tunnel to {}: {}", node.name, e);
+                    }
+                }
+            }
+        }
+
+        // Start WinDivert live packet interception on Windows when tunnels are active
+        let mut active_redirector: Option<Arc<ActiveRedirector>> = None;
+        let mut redirector_note = String::new();
+
+        if !connected_tunnels.is_empty() {
+            let filter = build_windivert_filter(
+                &discovered_eps,
+                &game_ports,
+                &relay_addrs,
+                dns_leak_prev,
+            );
+            if filter != "false" {
+                match ActiveRedirector::start(&filter) {
+                    Ok((redir, mut cap_rx)) => {
+                        let state_tx = self.state.clone();
+                        tokio::spawn(async move {
+                            while let Some(pkt) = cap_rx.recv().await {
+                                let _ = forward_captured_udp(&state_tx, pkt.remote_addr, pkt.local_port, &pkt.payload).await;
+                            }
+                        });
+
+                        for mut rx in tunnel_receivers {
+                            let redir_in = redir.clone();
+                            tokio::spawn(async move {
+                                while let Some(reply) = rx.recv().await {
+                                    let _ = redir_in.inject_inbound(
+                                        reply.remote_addr,
+                                        reply.local_port,
+                                        &reply.payload,
+                                    );
+                                }
+                            });
+                        }
+
+                        active_redirector = Some(redir);
+                        redirector_note = " | WinDivert kernel interception active".into();
+                    }
+                    Err(e) => {
+                        redirector_note = format!(" | Packet capture inactive: {}", e);
                     }
                 }
             }
@@ -352,10 +416,11 @@ impl PhantomEngine {
             (
                 OptimizationMode::TunneledOptimization,
                 format!(
-                    "Encrypted tunnel active via {} ({} path{})",
+                    "Encrypted tunnel active via {} ({} path{}){}",
                     active_node_name.as_deref().unwrap_or("Node"),
                     connected_tunnels.len(),
-                    if connected_tunnels.len() > 1 { "s" } else { "" }
+                    if connected_tunnels.len() > 1 { "s" } else { "" },
+                    redirector_note
                 ),
             )
         } else {
@@ -367,12 +432,16 @@ impl PhantomEngine {
 
         {
             let mut st = self.state.write().await;
+            if let Some(prev) = st.active_redirector.take() {
+                prev.stop();
+            }
             st.mode = mode;
             st.status_message = status_message.clone();
             st.active_game_id = game_id;
             st.active_game_name = Some(game_name.clone());
             st.selected_region = region;
             st.active_tunnels = connected_tunnels;
+            st.active_redirector = active_redirector;
             st.active_session_record = Some(SessionRecord {
                 id: Uuid::new_v4().to_string(),
                 started_at: Utc::now(),
@@ -395,6 +464,9 @@ impl PhantomEngine {
     pub async fn stop_optimization(&self) -> Result<TelemetrySnapshot> {
         let finished_rec = {
             let mut st = self.state.write().await;
+            if let Some(redir) = st.active_redirector.take() {
+                redir.stop();
+            }
             for (_, t) in st.active_tunnels.drain() {
                 t.disconnect();
             }
@@ -653,45 +725,71 @@ impl PhantomEngine {
         local_port: u16,
         payload: &[u8],
     ) -> Result<()> {
-        let (strategy, routes, tunnels) = {
-            let st = self.state.read().await;
-            let strat = st
-                .active_game_id
-                .as_ref()
-                .and_then(|id| st.games.iter().find(|g| &g.id == id))
-                .map(|g| g.multipath_strategy)
-                .unwrap_or(st.settings.multipath_strategy);
-            (
-                strat,
-                st.route_optimizer.all_metrics(),
-                st.active_tunnels.clone(),
-            )
-        };
+        forward_captured_udp(&self.state, remote_addr, local_port, payload).await
+    }
+}
 
-        let sends = {
-            let mut st = self.state.write().await;
-            st.multipath.schedule(strategy, &routes, payload.len())
-        };
+async fn forward_captured_udp(
+    state: &Arc<RwLock<EngineState>>,
+    remote_addr: SocketAddr,
+    local_port: u16,
+    payload: &[u8],
+) -> Result<()> {
+    let (strategy, routes, tunnels) = {
+        let st = state.read().await;
+        let strat = st
+            .active_game_id
+            .as_ref()
+            .and_then(|id| st.games.iter().find(|g| &g.id == id))
+            .map(|g| g.multipath_strategy)
+            .unwrap_or(st.settings.multipath_strategy);
+        (
+            strat,
+            st.route_optimizer.all_metrics(),
+            st.active_tunnels.clone(),
+        )
+    };
 
-        if sends.is_empty() {
-            return Err(anyhow!("no healthy tunneled routes available"));
+    if tunnels.is_empty() {
+        return Err(anyhow!("no active tunnels connected"));
+    }
+
+    let sends = {
+        let mut st = state.write().await;
+        st.multipath.schedule(strategy, &routes, payload.len())
+    };
+
+    if sends.is_empty() {
+        // Fallback before first route_optimizer tick completes: send on primary connected tunnel
+        if let Some(tunnel) = tunnels.values().next() {
+            tunnel
+                .send_packet(
+                    phantom_proto::TransportProto::Udp,
+                    remote_addr,
+                    local_port,
+                    0,
+                    payload,
+                )
+                .await?;
+            return Ok(());
         }
+        return Err(anyhow!("no healthy tunneled routes available"));
+    }
 
-        for s in sends {
-            if let Some(node_id) = s.route_id.strip_prefix("node:") {
-                if let Some(tunnel) = tunnels.get(node_id) {
-                    tunnel
-                        .send_packet(
-                            phantom_proto::TransportProto::Udp,
-                            remote_addr,
-                            local_port,
-                            s.mp_seq,
-                            payload,
-                        )
-                        .await?;
-                }
+    for s in sends {
+        if let Some(node_id) = s.route_id.strip_prefix("node:") {
+            if let Some(tunnel) = tunnels.get(node_id) {
+                tunnel
+                    .send_packet(
+                        phantom_proto::TransportProto::Udp,
+                        remote_addr,
+                        local_port,
+                        s.mp_seq,
+                        payload,
+                    )
+                    .await?;
             }
         }
-        Ok(())
     }
+    Ok(())
 }
