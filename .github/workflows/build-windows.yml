@@ -65,9 +65,26 @@ jobs:
           Copy-Item target/release/phantom-node.exe dist/PhantomNetwork-win-x64/ -Force
           Copy-Item data/games.json dist/PhantomNetwork-win-x64/data/games.json -Force
 
-      - name: Upload PhantomNetwork-win-x64 artifact
+      - name: Build single-file Windows Installer (PhantomNetwork-Setup.exe)
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          & $iscc installer/PhantomNetwork.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload PhantomNetwork-Setup.exe (Installer)
         uses: actions/upload-artifact@v4
         with:
-          name: PhantomNetwork-win-x64
+          name: PhantomNetwork-Setup-win-x64
+          path: dist/installer/PhantomNetwork-Setup.exe
+          retention-days: 30
+
+      - name: Upload PhantomNetwork-Portable (ZIP)
+        uses: actions/upload-artifact@v4
+        with:
+          name: PhantomNetwork-Portable-win-x64
           path: dist/PhantomNetwork-win-x64/
           retention-days: 30
